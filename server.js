@@ -16,23 +16,29 @@ app.post('/api/submit-move', (req, res) => {
   const { player, moveData, timestamp, signature } = req.body;
   
   try {
+    // Reconstruct message EXACTLY as client signed it
+    // moveData here is the RAW data from client (no prefixes)
     const message = `Bridge RTS Move: ${moveData} | Time: ${timestamp}`;
-    const messageBytes = ethers.toUtf8Bytes(message);
-    const messageHash = ethers.hashMessage(messageBytes);
-    const recoveredAddress = ethers.recoverAddress(messageHash, signature);
     
+    // Verify signature
+    const recoveredAddress = ethers.verifyMessage(message, signature);
+    
+    // Check address match
     const isValid = recoveredAddress.toLowerCase() === player.toLowerCase();
     
     if (!isValid) {
+      console.log(`❌ MISMATCH: recovered=${recoveredAddress}, claimed=${player}`);
       return res.status(401).json({ success: false, error: "Signature mismatch" });
     }
+
+    // Optional: Add display prefix for UI/logging ONLY (after verification)
+    const displayMoveData = `IoT Telemetry: ${moveData}`;
 
     const verifiedMove = {
       id: verifiedMoves.length + 1,
       player: recoveredAddress,
-      moveData,
+      moveData: displayMoveData,  // ← Prefix added for display only
       signature: signature.slice(0, 20) + '...',
-      recoveredAddress,
       timestamp: new Date().toISOString(),
       status: 'CRYPTO_VERIFIED'
     };
@@ -40,7 +46,7 @@ app.post('/api/submit-move', (req, res) => {
     verifiedMoves.push(verifiedMove);
     io.emit('move-verified', verifiedMove);
     
-    console.log(`✅ Crypto Verified: ${recoveredAddress} submitted ${moveData}`);
+    console.log(`✅ Crypto Verified: ${recoveredAddress} | ${displayMoveData}`);
     res.json({ success: true, move: verifiedMove });
     
   } catch (error) {
