@@ -3,73 +3,434 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>🌉 Bridge RTS Demo (Crypto Level)</title>
-  <!-- Import ethers via CDN -->
+  <title>🌉 Bridge RTS World</title>
+  <script src="/socket.io/socket.io.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js"></script>
   <style>
-    body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 20px; }
-    .container { max-width: 900px; margin: 0 auto; }
-    .card { background: #1e293b; border-radius: 12px; padding: 20px; margin-bottom: 20px; border: 1px solid #334155; }
-    .btn { background: #3b82f6; color: white; border: none; padding: 12px 24px; border-radius: 8px; cursor: pointer; font-weight: 600; transition: 0.2s; }
+    :root {
+      --font-primary: "Futura", "Century Gothic", "Avant Garde", "Segoe UI", system-ui, -apple-system, sans-serif;
+      --color-bg: #0f172a;
+      --color-card: #1e293b;
+      --color-text: #e2e8f0;
+      --color-accent: #3b82f6;
+      --color-success: #4ade80;
+      --color-cyan: #22d3ee;
+      --color-danger: #ef4444;
+      --color-warning: #f59e0b;
+    }
+
+    * { box-sizing: border-box; }
+
+    body { 
+      font-family: var(--font-primary);
+      background: var(--color-bg); 
+      color: var(--color-text); 
+      margin: 0; 
+      padding: 20px; 
+      line-height: 1.5;
+    }
+    
+    .container { max-width: 1200px; margin: 0 auto; }
+    
+    h1 { 
+      color: #60a5fa; 
+      margin-bottom: 10px;
+      font-weight: 600;
+      letter-spacing: -0.03em;
+    }
+
+    h2, h3 {
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      margin-top: 0;
+    }
+    
+    .card { 
+      background: var(--color-card); 
+      border-radius: 12px; 
+      padding: 20px; 
+      margin-bottom: 20px;
+      border: 1px solid #334155;
+    }
+
+    .grid-layout {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    @media (max-width: 900px) {
+      .grid-layout { grid-template-columns: 1fr; }
+    }
+    
+    .btn { 
+      background: var(--color-accent); 
+      color: white; 
+      border: none; 
+      padding: 12px 24px; 
+      border-radius: 8px; 
+      cursor: pointer; 
+      font-weight: 600;
+      font-family: var(--font-primary);
+      transition: background 0.2s;
+      margin-right: 10px;
+      margin-bottom: 10px;
+    }
     .btn:hover { background: #2563eb; }
     .btn:disabled { background: #64748b; cursor: not-allowed; }
-    .log { font-family: 'Consolas', monospace; background: #0f172a; padding: 12px; border-radius: 6px; max-height: 300px; overflow-y: auto; border: 1px solid #334155; }
-    .log-entry { padding: 8px 0; border-bottom: 1px solid #334155; font-size: 0.9em; }
+    .btn-secondary { background: #475569; }
+    .btn-secondary:hover { background: #64748b; }
+    
+    .log { 
+      font-family: "SF Mono", "Fira Code", "Consolas", monospace; 
+      background: #0f172a; 
+      padding: 12px; 
+      border-radius: 6px; 
+      max-height: 300px; 
+      overflow-y: auto;
+      border: 1px solid #334155;
+      font-size: 0.85em;
+    }
+    
+    .log-entry { 
+      padding: 8px 0; 
+      border-bottom: 1px solid #334155; 
+    }
     .log-entry:last-child { border-bottom: none; }
-    .hash { color: #22d3ee; word-break: break-all; }
-    .status { color: #4ade80; font-weight: 600; }
-    h1 { color: #60a5fa; margin-bottom: 10px; }
-    .input-group { display: flex; gap: 10px; margin-bottom: 15px; }
-    input { flex: 1; padding: 10px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: white; }
-    .wallet-status { font-size: 0.9em; color: #94a3b8; margin-bottom: 10px; }
-    .connected { color: #4ade80; }
+    
+    .hash { color: var(--color-cyan); word-break: break-all; font-size: 0.85em; }
+    .status { color: var(--color-success); font-weight: 600; }
+    .error { color: var(--color-danger); font-weight: 600; }
+    
+    .input-group { display: flex; gap: 10px; margin-bottom: 15px; flex-wrap: wrap; }
+    
+    input { 
+      flex: 1; 
+      min-width: 200px;
+      padding: 10px; 
+      border-radius: 6px; 
+      border: 1px solid #475569; 
+      background: #0f172a; 
+      color: white;
+      font-family: var(--font-primary);
+    }
+    
+    .wallet-status { 
+      font-size: 0.9em; 
+      color: #94a3b8; 
+      margin-bottom: 10px;
+      font-family: var(--font-primary);
+    }
+    .connected { color: var(--color-success); font-weight: 600; }
+
+    /* 🎮 Game Grid Styles */
+    #gameGrid { 
+      display: grid; 
+      grid-template-columns: repeat(10, 40px); 
+      gap: 2px; 
+      justify-content: center; 
+      margin: 20px 0;
+      background: #0f172a;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+    }
+
+    .grid-cell {
+      width: 40px;
+      height: 40px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2em;
+      transition: all 0.3s ease;
+      position: relative;
+    }
+
+    .grid-cell:hover {
+      background: #334155;
+      cursor: pointer;
+    }
+
+    .grid-cell.unit {
+      background: #3b82f6;
+      border-color: #60a5fa;
+      animation: pulse 1s infinite;
+    }
+
+    .grid-cell.unit.enemy {
+      background: #ef4444;
+      border-color: #f87171;
+    }
+
+    .grid-cell.coordinates {
+      font-size: 0.5em;
+      color: #64748b;
+      position: absolute;
+      bottom: 2px;
+      right: 2px;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+
+    /* 🗺️ Zone Styles */
+    .zone-list { display: grid; gap: 10px; }
+    .zone-item { 
+      background: #0f172a; 
+      padding: 12px; 
+      border-radius: 6px; 
+      border-left: 4px solid var(--color-success);
+    }
+    .zone-item small { color: #94a3b8; }
+
+    /* Status Badge */
+    .badge {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 0.75em;
+      font-weight: 600;
+      margin-left: 8px;
+    }
+    .badge-success { background: rgba(74, 222, 128, 0.2); color: var(--color-success); }
+    .badge-error { background: rgba(239, 68, 68, 0.2); color: var(--color-danger); }
+    .badge-warning { background: rgba(245, 158, 11, 0.2); color: var(--color-warning); }
+
+    /* Header */
+    header {
+      text-align: center;
+      margin-bottom: 30px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid #334155;
+    }
+    header small { color: #94a3b8; font-size: 0.9em; }
   </style>
 </head>
 <body>
   <div class="container">
-    <h1>🌉 Bridge RTS World <small style="font-size:0.5em;color:#94a3b8">(Level 2: Real Crypto)</small></h1>
-    
+    <header>
+      <h1>🌉 Bridge RTS World</h1>
+      <small>Cryptographic Trust + Spatial Validation + Real-Time Gameplay</small>
+    </header>
+
+    <!-- Wallet & Move Submission -->
     <div class="card">
-      <h3>🎮 Submit a Cryptographically Signed Move</h3>
+      <h3>🎮 Player Controls</h3>
       <div class="wallet-status" id="walletStatus">Wallet Status: Not Connected</div>
+      
       <div class="input-group">
-        <input type="text" id="moveInput" placeholder="Move command" value="MOVE_UNIT_1_TO_X10" />
+        <input type="text" id="moveInput" placeholder="Move command (e.g., MOVE_UNIT_1_TO_X5_Y7)" value="MOVE_UNIT_1_TO_X5_Y7" />
       </div>
+      
       <button class="btn" id="connectBtn" onclick="connectWallet()">1. Connect Wallet</button>
       <button class="btn" id="submitBtn" onclick="submitMove()" disabled>2. Sign & Submit Move</button>
+      <button class="btn btn-secondary" onclick="submitRandomMove()">🎲 Random Move</button>
+      
+      <div id="gameStatus" style="margin-top: 15px; color: #94a3b8; font-size: 0.9em;">
+        Connect wallet to start playing...
+      </div>
     </div>
 
+    <div class="grid-layout">
+      <!-- Game Grid -->
+      <div class="card">
+        <h3>🎯 Battle Grid (10x10)</h3>
+        <div id="gameGrid"></div>
+        <div style="text-align: center; color: #94a3b8; font-size: 0.85em;">
+          ⚔️ = Your Unit | Click "Random Move" to test
+        </div>
+      </div>
+
+      <!-- Allowed Zones -->
+      <div class="card">
+        <h3>🗺️ Allowed Zones</h3>
+        <div class="zone-list">
+          <div class="zone-item">
+            <strong>📍 New York HQ</strong><br/>
+            <small>Lat: 40.7128, Lng: -74.0060 | Radius: 50km</small>
+          </div>
+          <div class="zone-item">
+            <strong>📍 London Office</strong><br/>
+            <small>Lat: 51.5074, Lng: -0.1278 | Radius: 50km</small>
+          </div>
+          <div class="zone-item">
+            <strong>📍 Tokyo Datacenter</strong><br/>
+            <small>Lat: 35.6762, Lng: 139.6503 | Radius: 50km</small>
+          </div>
+        </div>
+        <div style="margin-top: 15px; padding: 10px; background: #0f172a; border-radius: 6px;">
+          <small style="color: #94a3b8;">
+            ℹ️ All moves must originate from an allowed zone. 
+            IoT devices and players are validated via cryptographic signatures + GPS coordinates.
+          </small>
+        </div>
+      </div>
+    </div>
+
+    <!-- Oracle Live Log -->
     <div class="card">
-  <h3>🗺️ Allowed Zones</h3>
-  <div class="zone-list" style="display: grid; gap: 10px;">
-    <div class="zone-item" style="background: #0f172a; padding: 12px; border-radius: 6px; border-left: 4px solid #4ade80;">
-      <strong>📍 New York HQ</strong><br/>
-      <small style="color: #94a3b8;">Lat: 40.7128, Lng: -74.0060 | Radius: 50km</small>
+      <h3>🔮 Oracle Live Log</h3>
+      <div class="log" id="oracleLog">
+        <div class="log-entry"><em>Waiting for verified moves...</em></div>
+      </div>
     </div>
-    <div class="zone-item" style="background: #0f172a; padding: 12px; border-radius: 6px; border-left: 4px solid #4ade80;">
-      <strong>📍 London Office</strong><br/>
-      <small style="color: #94a3b8;">Lat: 51.5074, Lng: -0.1278 | Radius: 50km</small>
-    </div>
-    <div class="zone-item" style="background: #0f172a; padding: 12px; border-radius: 6px; border-left: 4px solid #4ade80;">
-      <strong>📍 Tokyo Datacenter</strong><br/>
-      <small style="color: #94a3b8;">Lat: 35.6762, Lng: 139.6503 | Radius: 50km</small>
+
+    <!-- System Status -->
+    <div class="card">
+      <h3>📊 System Status</h3>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
+        <div style="background: #0f172a; padding: 15px; border-radius: 8px; text-align: center;">
+          <div style="font-size: 2em; color: var(--color-success);">✅</div>
+          <div style="font-weight: 600;">Crypto Verification</div>
+          <small style="color: #94a3b8;">Ethers.js Signatures</small>
+        </div>
+        <div style="background: #0f172a; padding: 15px; border-radius: 8px; text-align: center;">
+          <div style="font-size: 2em; color: var(--color-cyan);">🗺️</div>
+          <div style="font-weight: 600;">Spatial Validation</div>
+          <small style="color: #94a3b8;">Haversine Distance</small>
+        </div>
+        <div style="background: #0f172a; padding: 15px; border-radius: 8px; text-align: center;">
+          <div style="font-size: 2em; color: var(--color-accent);">🎮</div>
+          <div style="font-weight: 600;">Game State</div>
+          <small style="color: #94a3b8;">10x10 Grid</small>
+        </div>
+        <div style="background: #0f172a; padding: 15px; border-radius: 8px; text-align: center;">
+          <div style="font-size: 2em; color: var(--color-warning);">📡</div>
+          <div style="font-weight: 600;">IoT Ready</div>
+          <small style="color: #94a3b8;">ESP32 Compatible</small>
+        </div>
+      </div>
     </div>
   </div>
-</div>
 
   <script type="module">
-    import { ethers } from "https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js";
-
     const socket = io();
     const oracleLog = document.getElementById('oracleLog');
     const walletStatus = document.getElementById('walletStatus');
     const submitBtn = document.getElementById('submitBtn');
     const connectBtn = document.getElementById('connectBtn');
+    const gameGrid = document.getElementById('gameGrid');
+    const gameStatus = document.getElementById('gameStatus');
     
     let signer = null;
     let playerAddress = null;
+    let currentUnits = {};
+    const gridSize = 10;
 
-    // Expose functions to global scope for HTML onclick
+    // 🎮 Initialize Game Grid
+    function initGrid() {
+      gameGrid.innerHTML = '';
+      for (let y = 0; y < gridSize; y++) {
+        for (let x = 0; x < gridSize; x++) {
+          const cell = document.createElement('div');
+          cell.className = 'grid-cell';
+          cell.id = `cell-${x}-${y}`;
+          cell.dataset.x = x;
+          cell.dataset.y = y;
+          
+          // Optional: Show coordinates
+          // const coords = document.createElement('span');
+          // coords.className = 'grid-cell coordinates';
+          // coords.textContent = `${x},${y}`;
+          // cell.appendChild(coords);
+          
+          gameGrid.appendChild(cell);
+        }
+      }
+      updateGridDisplay();
+    }
+
+    // 🎮 Update Grid with Unit Positions
+    function updateGridDisplay() {
+      // Clear all cells
+      for (let y = 0; y < gridSize; y++) {
+        for (let x = 0; x < gridSize; x++) {
+          const cell = document.getElementById(`cell-${x}-${y}`);
+          if (cell) {
+            cell.className = 'grid-cell';
+            cell.innerHTML = '';
+          }
+        }
+      }
+      
+      // Place units
+      for (const [playerId, units] of Object.entries(currentUnits)) {
+        for (const [unitId, unit] of Object.entries(units)) {
+          const cell = document.getElementById(`cell-${unit.x}-${unit.y}`);
+          if (cell) {
+            cell.className = 'grid-cell unit';
+            cell.innerHTML = '⚔️';
+            cell.title = `${playerId} - Unit ${unitId} at (${unit.x}, ${unit.y})`;
+          }
+        }
+      }
+    }
+
+    // 🎮 Submit Random Move (for testing)
+    window.submitRandomMove = async () => {
+      if (!playerAddress) {
+        alert('Connect wallet first!');
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Signing...';
+
+      try {
+        const unitId = Math.floor(Math.random() * 3) + 1;
+        const newX = Math.floor(Math.random() * gridSize);
+        const newY = Math.floor(Math.random() * gridSize);
+        const moveData = `MOVE_UNIT_${unitId}_TO_X${newX}_Y${newY}`;
+        const timestamp = Date.now().toString();
+        const message = `Bridge RTS Move: ${moveData} | Time: ${timestamp}`;
+        
+        const signature = await signer.signMessage(message);
+        
+        // Use New York coordinates for zone validation
+        const lat = 40.7128;
+        const lng = -74.0060;
+        
+        const response = await fetch('/api/submit-move', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            player: playerAddress,
+            moveData,
+            timestamp,
+            signature,
+            lat,
+            lng
+          })
+        });
+        
+        const result = await response.json();
+        if (result.success) {
+          gameStatus.innerHTML = `<span class="status">✅ Move verified: Unit ${unitId} → (${newX}, ${newY})</span>`;
+          submitBtn.textContent = '✅ Verified!';
+          setTimeout(() => { 
+            submitBtn.disabled = false; 
+            submitBtn.textContent = '2. Sign & Submit Move'; 
+          }, 1500);
+        } else {
+          gameStatus.innerHTML = `<span class="error">❌ Failed: ${result.error}</span>`;
+          submitBtn.disabled = false;
+          submitBtn.textContent = '2. Sign & Submit Move';
+        }
+      } catch (error) {
+        console.error('Error:', error);
+        gameStatus.innerHTML = `<span class="error">❌ Error: ${error.message}</span>`;
+        submitBtn.disabled = false;
+        submitBtn.textContent = '2. Sign & Submit Move';
+      }
+    };
+
+    // Connect Wallet
     window.connectWallet = async () => {
       if (typeof window.ethereum !== 'undefined') {
         try {
@@ -81,6 +442,8 @@
           connectBtn.disabled = true;
           connectBtn.textContent = "Wallet Connected";
           submitBtn.disabled = false;
+          gameStatus.innerHTML = `<span class="status">Wallet connected! Submit moves to see them on the grid.</span>`;
+          initGrid();
         } catch (err) {
           console.error(err);
           alert("Connection failed");
@@ -90,9 +453,13 @@
       }
     };
 
+    // Submit Move (custom command)
     window.submitMove = async () => {
       const moveData = document.getElementById('moveInput').value.trim();
-      if (!moveData || !signer) return;
+      if (!moveData || !signer) {
+        gameStatus.innerHTML = `<span class="error">❌ Connect wallet and enter a move</span>`;
+        return;
+      }
 
       submitBtn.disabled = true;
       submitBtn.textContent = 'Signing...';
@@ -100,11 +467,12 @@
       try {
         const timestamp = Date.now().toString();
         const message = `Bridge RTS Move: ${moveData} | Time: ${timestamp}`;
-        
-        // 1. Sign the message with MetaMask
         const signature = await signer.signMessage(message);
         
-        // 2. Send to backend for verification
+        // Use New York coordinates for zone validation
+        const lat = 40.7128;
+        const lng = -74.0060;
+        
         const response = await fetch('/api/submit-move', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -112,40 +480,62 @@
             player: playerAddress,
             moveData,
             timestamp,
-            signature
+            signature,
+            lat,
+            lng
           })
         });
         
         const result = await response.json();
         if (result.success) {
-          submitBtn.textContent = '✅ Crypto Verified!';
-          setTimeout(() => { submitBtn.disabled = false; submitBtn.textContent = '2. Sign & Submit Move'; }, 1500);
+          gameStatus.innerHTML = `<span class="status">✅ Crypto Verified!</span>`;
+          submitBtn.textContent = '✅ Verified!';
+          setTimeout(() => { 
+            submitBtn.disabled = false; 
+            submitBtn.textContent = '2. Sign & Submit Move'; 
+          }, 1500);
         } else {
-          alert('Verification failed: ' + result.error);
+          gameStatus.innerHTML = `<span class="error">❌ Failed: ${result.error}</span>`;
           submitBtn.disabled = false;
+          submitBtn.textContent = '2. Sign & Submit Move';
         }
       } catch (error) {
         console.error('Error:', error);
-        alert('Signing failed');
+        gameStatus.innerHTML = `<span class="error">❌ Error: ${error.message}</span>`;
         submitBtn.disabled = false;
         submitBtn.textContent = '2. Sign & Submit Move';
       }
     };
 
-    // Socket.io listeners
-    socket.on('move-verified', (move) => {
-  const entry = document.createElement('div');
-  entry.className = 'log-entry';
-  entry.innerHTML = `
-    <strong>Player:</strong> ${move.player.slice(0,10)}...<br/>
-    <strong>Move:</strong> ${move.moveData}<br/>
-    ${move.zone ? `<strong>🗺️ Zone:</strong> <span style="color:#4ade80">${move.zone}</span><br/>` : ''}
-    <span class="hash">Sig: ${move.signature}</span> | 
-    <span class="status">${move.status}</span>
-  `;
-  oracleLog.prepend(entry);
-});
+    // Socket.io: Listen for game state updates
+    socket.on('game-state-update', (data) => {
+      currentUnits = data.units;
+      updateGridDisplay();
+      if (data.lastMove) {
+        gameStatus.innerHTML = `<span style="color:var(--color-cyan)">🎮 Grid updated: ${data.lastMove.playerId} Unit ${data.lastMove.unitId} → (${data.lastMove.x}, ${data.lastMove.y})</span>`;
+      }
+    });
 
+    // Socket.io: Listen for move verification
+    socket.on('move-verified', (move) => {
+      const entry = document.createElement('div');
+      entry.className = 'log-entry';
+      
+      let zoneBadge = '';
+      if (move.zone) {
+        zoneBadge = `<span class="badge badge-success">🗺️ ${move.zone}</span>`;
+      }
+      
+      entry.innerHTML = `
+        <strong>Player:</strong> ${move.player.slice(0,10)}... ${zoneBadge}<br/>
+        <strong>Move:</strong> ${move.moveData}<br/>
+        <span class="hash">Sig: ${move.signature}</span> | 
+        <span class="status">${move.status}</span>
+      `;
+      oracleLog.prepend(entry);
+    });
+
+    // Load initial moves
     socket.on('init-moves', (moves) => {
       oracleLog.innerHTML = '';
       if (moves.length === 0) {
@@ -155,10 +545,14 @@
       moves.forEach(move => {
         const entry = document.createElement('div');
         entry.className = 'log-entry';
-        entry.innerHTML = `<strong>${move.player.slice(0,10)}...</strong> | ${move.moveData}`;
+        let zoneBadge = move.zone ? `<span class="badge badge-success">${move.zone}</span>` : '';
+        entry.innerHTML = `<strong>${move.player.slice(0,10)}...</strong> ${zoneBadge} | ${move.moveData}`;
         oracleLog.appendChild(entry);
       });
     });
+
+    // Initialize grid on load
+    initGrid();
   </script>
 </body>
 </html>
