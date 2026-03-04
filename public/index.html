@@ -40,12 +40,22 @@
     </div>
 
     <div class="card">
-      <h3>🔮 Oracle Live Log (Verifying Signatures)</h3>
-      <div class="log" id="oracleLog">
-        <div class="log-entry"><em>Waiting for verified moves...</em></div>
-      </div>
+  <h3>🗺️ Allowed Zones</h3>
+  <div class="zone-list" style="display: grid; gap: 10px;">
+    <div class="zone-item" style="background: #0f172a; padding: 12px; border-radius: 6px; border-left: 4px solid #4ade80;">
+      <strong>📍 New York HQ</strong><br/>
+      <small style="color: #94a3b8;">Lat: 40.7128, Lng: -74.0060 | Radius: 50km</small>
+    </div>
+    <div class="zone-item" style="background: #0f172a; padding: 12px; border-radius: 6px; border-left: 4px solid #4ade80;">
+      <strong>📍 London Office</strong><br/>
+      <small style="color: #94a3b8;">Lat: 51.5074, Lng: -0.1278 | Radius: 50km</small>
+    </div>
+    <div class="zone-item" style="background: #0f172a; padding: 12px; border-radius: 6px; border-left: 4px solid #4ade80;">
+      <strong>📍 Tokyo Datacenter</strong><br/>
+      <small style="color: #94a3b8;">Lat: 35.6762, Lng: 139.6503 | Radius: 50km</small>
     </div>
   </div>
+</div>
 
   <script type="module">
     import { ethers } from "https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js";
@@ -124,16 +134,17 @@
 
     // Socket.io listeners
     socket.on('move-verified', (move) => {
-      const entry = document.createElement('div');
-      entry.className = 'log-entry';
-      entry.innerHTML = `
-        <strong>Player:</strong> ${move.player.slice(0,10)}...<br/>
-        <strong>Move:</strong> ${move.moveData}<br/>
-        <span class="hash">Sig: ${move.signature}</span> | 
-        <span class="status">${move.status}</span>
-      `;
-      oracleLog.prepend(entry);
-    });
+  const entry = document.createElement('div');
+  entry.className = 'log-entry';
+  entry.innerHTML = `
+    <strong>Player:</strong> ${move.player.slice(0,10)}...<br/>
+    <strong>Move:</strong> ${move.moveData}<br/>
+    ${move.zone ? `<strong>🗺️ Zone:</strong> <span style="color:#4ade80">${move.zone}</span><br/>` : ''}
+    <span class="hash">Sig: ${move.signature}</span> | 
+    <span class="status">${move.status}</span>
+  `;
+  oracleLog.prepend(entry);
+});
 
     socket.on('init-moves', (moves) => {
       oracleLog.innerHTML = '';

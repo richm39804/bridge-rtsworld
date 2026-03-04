@@ -1,12 +1,17 @@
-// iot-mock.js - FIXED VERSION
+// iot-mock.js - WITH SPATIAL COORDINATES
 const ethers = require('ethers');
 const http = require('http');
 
 const deviceWallet = ethers.Wallet.createRandom();
 const deviceId = `esp32_${deviceWallet.address.slice(2, 8)}`;
 
+// 🗺️ Simulate device location (New York HQ zone)
+const DEVICE_LAT = 40.7128;
+const DEVICE_LNG = -74.0060;
+
 console.log(`📡 Device Initialized: ${deviceId}`);
 console.log(`🔑 Public Address: ${deviceWallet.address}`);
+console.log(`📍 Location: ${DEVICE_LAT}, ${DEVICE_LNG} (New York HQ Zone)`);
 console.log(`🌉 Connecting to Oracle at http://localhost:3001...`);
 console.log(`⏳ Sending telemetry every 5 seconds...\n`);
 
@@ -16,21 +21,18 @@ async function sendTelemetry() {
     const humidity = (40 + Math.random() * 20).toFixed(2);
     const timestamp = Date.now().toString();
     
-    // Raw data for signing (NO prefixes)
     const rawData = `TEMP:${temperature}C | HUM:${humidity}%`;
-    
-    // Message to sign (must match server EXACTLY)
     const message = `Bridge RTS Move: ${rawData} | Time: ${timestamp}`;
     
-    // Sign the message
     const signature = await deviceWallet.signMessage(message);
     
-    // Payload: send rawData (not prefixed) so server can reconstruct message
     const payload = JSON.stringify({
       player: deviceWallet.address,
-      moveData: rawData,  // ← Send RAW, no "IoT Telemetry:" prefix
+      moveData: rawData,
       timestamp,
-      signature
+      signature,
+      lat: DEVICE_LAT,  // ← Add coordinates
+      lng: DEVICE_LNG
     });
     
     const options = {
@@ -49,7 +51,8 @@ async function sendTelemetry() {
       res.on('data', (chunk) => data += chunk);
       res.on('end', () => {
         if (res.statusCode === 200) {
-          console.log(`✅ [${new Date().toLocaleTimeString()}] ${deviceId} sent: ${rawData}`);
+          const result = JSON.parse(data);
+          console.log(`✅ [${new Date().toLocaleTimeString()}] ${deviceId} | Zone: ${result.zoneStatus?.zone || 'N/A'} | ${rawData}`);
         } else {
           console.log(`❌ [${new Date().toLocaleTimeString()}] Error ${res.statusCode}: ${data}`);
         }
