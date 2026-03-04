@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>🌉 Bridge RTS Demo (Crypto Level)</title>
+  <!-- Import ethers via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 20px; }
+    .container { max-width: 900px; margin: 0 auto; }
+    .card { background: #1e293b; border-radius: 12px; padding: 20px; margin-bottom: 20px; border: 1px solid #334155; }
+    .btn { background: #3b82f6; color: white; border: none; padding: 12px 24px; border-radius: 8px; cursor: pointer; font-weight: 600; transition: 0.2s; }
+    .btn:hover { background: #2563eb; }
+    .btn:disabled { background: #64748b; cursor: not-allowed; }
+    .log { font-family: 'Consolas', monospace; background: #0f172a; padding: 12px; border-radius: 6px; max-height: 300px; overflow-y: auto; border: 1px solid #334155; }
+    .log-entry { padding: 8px 0; border-bottom: 1px solid #334155; font-size: 0.9em; }
+    .log-entry:last-child { border-bottom: none; }
+    .hash { color: #22d3ee; word-break: break-all; }
+    .status { color: #4ade80; font-weight: 600; }
+    h1 { color: #60a5fa; margin-bottom: 10px; }
+    .input-group { display: flex; gap: 10px; margin-bottom: 15px; }
+    input { flex: 1; padding: 10px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: white; }
+    .wallet-status { font-size: 0.9em; color: #94a3b8; margin-bottom: 10px; }
+    .connected { color: #4ade80; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🌉 Bridge RTS World <small style="font-size:0.5em;color:#94a3b8">(Level 2: Real Crypto)</small></h1>
+    
+    <div class="card">
+      <h3>🎮 Submit a Cryptographically Signed Move</h3>
+      <div class="wallet-status" id="walletStatus">Wallet Status: Not Connected</div>
+      <div class="input-group">
+        <input type="text" id="moveInput" placeholder="Move command" value="MOVE_UNIT_1_TO_X10" />
+      </div>
+      <button class="btn" id="connectBtn" onclick="connectWallet()">1. Connect Wallet</button>
+      <button class="btn" id="submitBtn" onclick="submitMove()" disabled>2. Sign & Submit Move</button>
+    </div>
+
+    <div class="card">
+      <h3>🔮 Oracle Live Log (Verifying Signatures)</h3>
+      <div class="log" id="oracleLog">
+        <div class="log-entry"><em>Waiting for verified moves...</em></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { ethers } from "https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js";
+
+    const socket = io();
+    const oracleLog = document.getElementById('oracleLog');
+    const walletStatus = document.getElementById('walletStatus');
+    const submitBtn = document.getElementById('submitBtn');
+    const connectBtn = document.getElementById('connectBtn');
+    
+    let signer = null;
+    let playerAddress = null;
+
+    // Expose functions to global scope for HTML onclick
+    window.connectWallet = async () => {
+      if (typeof window.ethereum !== 'undefined') {
+        try {
+          const provider = new ethers.BrowserProvider(window.ethereum);
+          signer = await provider.getSigner();
+          playerAddress = await signer.getAddress();
+          
+          walletStatus.innerHTML = `Wallet Status: <span class="connected">✅ Connected (${playerAddress.slice(0,6)}...${playerAddress.slice(-4)})</span>`;
+          connectBtn.disabled = true;
+          connectBtn.textContent = "Wallet Connected";
+          submitBtn.disabled = false;
+        } catch (err) {
+          console.error(err);
+          alert("Connection failed");
+        }
+      } else {
+        alert("Please install MetaMask!");
+      }
+    };
+
+    window.submitMove = async () => {
+      const moveData = document.getElementById('moveInput').value.trim();
+      if (!moveData || !signer) return;
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Signing...';
+
+      try {
+        const timestamp = Date.now().toString();
+        const message = `Bridge RTS Move: ${moveData} | Time: ${timestamp}`;
+        
+        // 1. Sign the message with MetaMask
+        const signature = await signer.signMessage(message);
+        
+        // 2. Send to backend for verification
+        const response = await fetch('/api/submit-move', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            player: playerAddress,
+            moveData,
+            timestamp,
+            signature
+          })
+        });
+        
+        const result = await response.json();
+        if (result.success) {
+          submitBtn.textContent = '✅ Crypto Verified!';
+          setTimeout(() => { submitBtn.disabled = false; submitBtn.textContent = '2. Sign & Submit Move'; }, 1500);
+        } else {
+          alert('Verification failed: ' + result.error);
+          submitBtn.disabled = false;
+        }
+      } catch (error) {
+        console.error('Error:', error);
+        alert('Signing failed');
+        submitBtn.disabled = false;
+        submitBtn.textContent = '2. Sign & Submit Move';
+      }
+    };
+
+    // Socket.io listeners
+    socket.on('move-verified', (move) => {
+      const entry = document.createElement('div');
+      entry.className = 'log-entry';
+      entry.innerHTML = `
+        <strong>Player:</strong> ${move.player.slice(0,10)}...<br/>
+        <strong>Move:</strong> ${move.moveData}<br/>
+        <span class="hash">Sig: ${move.signature}</span> | 
+        <span class="status">${move.status}</span>
+      `;
+      oracleLog.prepend(entry);
+    });
+
+    socket.on('init-moves', (moves) => {
+      oracleLog.innerHTML = '';
+      if (moves.length === 0) {
+        oracleLog.innerHTML = '<div class="log-entry"><em>No moves verified yet</em></div>';
+        return;
+      }
+      moves.forEach(move => {
+        const entry = document.createElement('div');
+        entry.className = 'log-entry';
+        entry.innerHTML = `<strong>${move.player.slice(0,10)}...</strong> | ${move.moveData}`;
+        oracleLog.appendChild(entry);
+      });
+    });
+  </script>
+</body>
+</html>
