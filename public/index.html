@@ -6,6 +6,8 @@
   <title>🌉 Bridge RTS World</title>
   <script src="/socket.io/socket.io.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js"></script>
+  <script type="module" src="/contract-interaction.js"></script>
+  <script type="module" src="/config.js"></script>
   <style>
     :root {
       --font-primary: "Futura", "Century Gothic", "Avant Garde", "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -310,6 +312,7 @@
   </div>
 
   <script type="module">
+    import { initContract, submitMoveOnChain, getPlayerScore } from '/contract-interaction.js';
     const socket = io();
     const oracleLog = document.getElementById('oracleLog');
     const walletStatus = document.getElementById('walletStatus');
@@ -437,8 +440,21 @@
           const provider = new ethers.BrowserProvider(window.ethereum);
           signer = await provider.getSigner();
           playerAddress = await signer.getAddress();
+
+        //   🆕 Initialize contract connection
+          const contractAddress = "0xAe696aeACD2874268d1881491Ca7be8AB1Ec5C78"; // ← Update this!
+          initContract(contractAddress, signer);
           
           walletStatus.innerHTML = `Wallet Status: <span class="connected">✅ Connected (${playerAddress.slice(0,6)}...${playerAddress.slice(-4)})</span>`;
+
+          // 🆕 Show on-chain score
+          try {
+            const score = await getPlayerScore(playerAddress);
+            gameStatus.innerHTML = `<span class="status">🏆 On-chain Score: ${score} moves verified</span>`;
+          } catch (e) {
+            gameStatus.innerHTML = `<span class="status">Wallet connected! Submit moves to see them on the grid.</span>`;
+          }
+
           connectBtn.disabled = true;
           connectBtn.textContent = "Wallet Connected";
           submitBtn.disabled = false;

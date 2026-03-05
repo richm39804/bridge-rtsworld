@@ -12,6 +12,12 @@ app.use(express.json());
 
 const verifiedMoves = [];
 
+// 🎮 GAME STATE: Track unit positions on 10x10 grid
+const gameState = {
+  gridSize: 10,
+  units: {} // Map of playerId → { x, y, type }
+};
+
 app.post('/api/submit-move', (req, res) => {
   const { player, moveData, timestamp, signature, lat, lng } = req.body;
   
@@ -48,7 +54,6 @@ app.post('/api/submit-move', (req, res) => {
       }
       
       if (!zoneStatus.verified) {
-        console.log(`❌ ZONE REJECTED: ${recoveredAddress.slice(0,10)}... at (${lat}, ${lng})`);
         return res.status(403).json({ 
           success: false, 
           error: "Location outside allowed zones",
@@ -57,7 +62,40 @@ app.post('/api/submit-move', (req, res) => {
       }
     }
 
-    // Optional: Add display prefix for UI/logging ONLY (after verification)
+    // 🎮 GAME STATE: Parse move and update grid position
+    let gameUpdate = null;
+    const shortPlayer = recoveredAddress.slice(0, 10);
+    
+    // Parse move commands like "MOVE_UNIT_1_TO_X5_Y7"
+    const moveMatch = moveData.match(/MOVE_UNIT_(\d+)_TO_X(\d+)_Y(\d+)/);
+    if (moveMatch) {
+      const unitId = moveMatch[1];
+      const newX = parseInt(moveMatch[2]);
+      const newY = parseInt(moveMatch[3]);
+      
+      // Validate grid bounds
+      if (newX >= 0 && newX < gameState.gridSize && newY >= 0 && newY < gameState.gridSize) {
+        // Initialize player units if first move
+        if (!gameState.units[shortPlayer]) {
+          gameState.units[shortPlayer] = {};
+        }
+        
+        // Update unit position
+        gameState.units[shortPlayer][unitId] = { x: newX, y: newY, type: 'soldier' };
+        
+        gameUpdate = {
+          playerId: shortPlayer,
+          unitId,
+          x: newX,
+          y: newY,
+          action: 'move'
+        };
+        
+        console.log(`🎮 Game State: Player ${shortPlayer} Unit ${unitId} → (${newX}, ${newY})`);
+      }
+    }
+
+    // Optional: Add display prefix for UI/logging
     const displayMoveData = zoneStatus.verified 
       ? `📍 [${zoneStatus.zone}] ${moveData}` 
       : `IoT Telemetry: ${moveData}`;
@@ -65,19 +103,30 @@ app.post('/api/submit-move', (req, res) => {
     const verifiedMove = {
       id: verifiedMoves.length + 1,
       player: recoveredAddress,
+      shortPlayer,
       moveData: displayMoveData,
       signature: signature.slice(0, 20) + '...',
       timestamp: new Date().toISOString(),
       status: 'CRYPTO_VERIFIED',
       location: zoneStatus.verified ? `${lat}, ${lng}` : 'N/A',
-      zone: zoneStatus.zone
+      zone: zoneStatus.zone,
+      gameUpdate  // ← Include game state change
     };
     
     verifiedMoves.push(verifiedMove);
+    
+    // 🎮 Broadcast game state update to all clients
     io.emit('move-verified', verifiedMove);
+    if (gameUpdate) {
+      io.emit('game-state-update', {
+        units: gameState.units,
+        gridSize: gameState.gridSize,
+        lastMove: gameUpdate
+      });
+    }
     
     console.log(`✅ Crypto + Zone Verified: ${recoveredAddress} | ${displayMoveData}`);
-    res.json({ success: true, move: verifiedMove, zoneStatus });
+    res.json({ success: true, move: verifiedMove, zoneStatus, gameUpdate });
     
   } catch (error) {
     console.error("Verification error:", error);
@@ -100,6 +149,14 @@ function calculateDistance(lat1, lng1, lat2, lng2) {
 function toRad(deg) {
   return deg * (Math.PI / 180);
 }
+
+// 🎮 Get current game state
+app.get('/api/game-state', (req, res) => {
+  res.json({
+    units: gameState.units,
+    gridSize: gameState.gridSize
+  });
+});
 
 app.get('/api/moves', (req, res) => {
   res.json(verifiedMoves);
