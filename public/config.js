@@ -1,5 +1,9 @@
 // public/config.js
 export const CONFIG = {
-  CONTRACT_ADDRESS: "0xAe696aeACD2874268d1881491Ca7be8AB1Ec5C78", // ← Update after deploy
-  RPC_URL: "https://eth-sepolia.g.alchemy.com/v2/VcEq9BPrabmA49yCoVDCN" // Optional fallback
+  // ← Paste your deployed address here
+  CONTRACT_ADDRESS: "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+  
+  // Local Hardhat network
+  RPC_URL: "http://127.0.0.1:8545",
+  CHAIN_ID: 31337
 };
